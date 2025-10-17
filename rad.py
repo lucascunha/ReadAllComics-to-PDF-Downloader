@@ -31,13 +31,13 @@ STEP_SIZE = PROGRESS_BAR_LEN // NUM_STEPS
 
 
 def main(url: str, name: str, socketio: SocketIO, callback=None):
-    """Main method that processes the provided url."""
+    """Main method that processes the provided URL."""
     return handle_entry(url=url, name=name, socketio=socketio, callback=callback)
 
 
 def make_progress_bar(current: int, max_len: int, step: int) -> str:
     perc = step * STEP_SIZE + (STEP_SIZE * current) // max_len
-    return f"[{('|'*perc).ljust(PROGRESS_BAR_LEN)}]
+    return f"[{('|'*perc).ljust(PROGRESS_BAR_LEN)}]"
 
 
 def make_status_string(
@@ -56,7 +56,7 @@ def make_status_string(
 
 
 def validate_url(url: str) -> bool:
-    """Validate if the URL is from readallcomics.com"""
+    """Validate if the URL belongs to readallcomics.com"""
     valid_domains = ['readallcomics.com', 'www.readallcomics.com']
     from urllib.parse import urlparse
     parsed = urlparse(url)
@@ -65,8 +65,8 @@ def validate_url(url: str) -> bool:
 
 def find_comic_images(soup: BS) -> list:
     """
-    Find the comic images on the ReadAllComics page.
-    Based on the site's current structure (2024).
+    Locate comic images on the ReadAllComics page.
+    Based on the current site structure (2024).
     """
     # Specific selectors for ReadAllComics
     selectors = [
@@ -81,7 +81,7 @@ def find_comic_images(soup: BS) -> list:
     ]
     
     print(f"\n{'='*70}")
-    print(f"🔍 Searching for images on the page...")
+    print(f"🔍 Looking for images on the page...")
     print(f"{'='*70}")
     
     for selector in selectors:
@@ -115,7 +115,7 @@ def find_comic_images(soup: BS) -> list:
     
     # Debug: show page structure
     print(f"\n{'='*70}")
-    print(f"❌ No images found! Debug:")
+    print(f"❌ No images found! Debug info:")
     print(f"{'='*70}")
     
     all_imgs = soup.find_all('img', limit=15)
@@ -133,7 +133,7 @@ def find_comic_images(soup: BS) -> list:
 
 def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
     """
-    Download and convert a comic into a PDF.
+    Download and convert a comic into a PDF file.
     """
     url = url.strip()
     name = name.strip()
@@ -148,7 +148,7 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
     print(f"🔗 URL: {url}")
     print(f"{'='*70}\n")
     
-    # Valida URL
+    # Validate URL
     if not validate_url(url):
         raise AssertionError(
             "Invalid URL! Use a readallcomics.com URL\n"
@@ -189,11 +189,11 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
     
     soup = BS(response.content, "html.parser")
     
-    # Busca imagens
+    # Search for images
     pages = find_comic_images(soup)
     
     if not pages or len(pages) < 2:
-        # Salva HTML para debug
+        # Save HTML to debug
         with open(f"debug_{clean_name}.html", "w", encoding="utf-8") as f:
             f.write(soup.prettify())
         
@@ -201,8 +201,8 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
             f"❌ Insufficient images found: {len(pages)}\n"
             f"HTML saved at: debug_{clean_name}.html\n"
             f"Possible causes:\n"
-            f"  1. The page is not a comic reader page\n"
-            f"  2. The comic has not been loaded on the site yet\n"
+            f"  1. This page is not a comic reader page\n"
+            f"  2. The comic hasn’t been uploaded to the site yet\n"
             f"  3. The site structure changed\n"
             f"Tip: Open the URL in a browser and check if the pages appear."
         )
@@ -212,7 +212,7 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
     
     print(f"\n✅ {len(pages)} pages found. Starting download...\n")
     
-    # Download das imagens
+    # Download images
     for page_num, page in enumerate(pages):
         try:
             socketio.emit('progress', {
@@ -231,10 +231,10 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
             # Get image URL
             img_src = page.get("src") or page.get("data-src")
             if not img_src:
-                print(f"\n⚠️  Page {page_num} without src, skipping...")
+                print(f"\n⚠️  Page {page_num} has no src, skipping...")
                 continue
             
-            # Normaliza URL
+            # Normalize URL
             if img_src.startswith('//'):
                 img_src = 'https:' + img_src
             elif img_src.startswith('/'):
@@ -242,7 +242,7 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
                 parsed = urlparse(url)
                 img_src = f"{parsed.scheme}://{parsed.netloc}{img_src}"
             
-            # Download com retry
+            # Download with retry
             max_retries = 3
             for retry in range(max_retries):
                 try:
@@ -256,13 +256,13 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
                     else:
                         raise
             
-            # Salva imagem
+            # Save image
             fname = f"imgs/{clean_name}/{page_num}.jpg"
             with open(fname, "wb") as page_file:
                 page_file.write(img_response.content)
             
             stored_page_paths.append(fname)
-            time.sleep(0.5)  # Rate limiting gentil
+            time.sleep(0.5)  # Gentle rate limiting
             
         except Exception as e:
             print(f"\n⚠️  Error downloading page {page_num}: {e}")
@@ -276,7 +276,7 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
     
     print(f"\n✅ {len(stored_page_paths)} pages downloaded successfully!\n")
     
-    # Processamento das imagens
+    # Image processing
     to_rotate_imgs = []
     images: list[tuple[Image.Image, int]] = []
     
@@ -358,7 +358,7 @@ def handle_entry(url: str, name: str, socketio: SocketIO, callback=None) -> str:
         if DEBUG:
             print("ℹ️  No banners detected")
 
-    # Cria PDF
+    # Create PDF
     pdf = FPDF("P", "mm", (PDF_W, PDF_H))
     landscape_offset_x = (PDF_H - PDF_W * (4 / 3)) / 2
 
