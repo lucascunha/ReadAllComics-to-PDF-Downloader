@@ -25,7 +25,7 @@ def home():
         name = request.form.get('name')
         
         print(f"\n{'='*70}")
-        print(f"📥 New request received")
+        print(f"📥 New download request received")
         print(f"URL: {url}")
         print(f"Name: {name}")
         print(f"{'='*70}\n")
@@ -42,7 +42,7 @@ def home():
             pdf_path = handle_entry(url, name, socketio, callback=None)
             
             if pdf_path and os.path.exists(pdf_path):
-                print(f"\n✅ PDF created successfully: {pdf_path}")
+                print(f"\n✅ PDF successfully created: {pdf_path}")
                 
                 # Schedule file deletion after 15 minutes
                 scheduler = BackgroundScheduler()
@@ -60,10 +60,10 @@ def home():
                     'filename': f'{name}.pdf'
                 })
                 
-                # Wait a bit to ensure the event was processed
+                # Wait a bit to ensure the event is processed
                 time.sleep(0.5)
                 
-                # Send the file
+                # Send the file to the client
                 @after_this_request
                 def cleanup(response):
                     print(f"📤 File sent to client")
@@ -98,10 +98,13 @@ def home():
 if __name__ == '__main__':
     from gevent.pywsgi import WSGIServer
     from geventwebsocket.handler import WebSocketHandler
+    import signal
+    import sys
     
     print(f"\n{'='*70}")
     print(f"🚀 Server starting...")
     print(f"🌐 Access: http://127.0.0.1:5000")
+    print(f"💡 Press Ctrl+C to stop the server")
     print(f"{'='*70}\n")
     
     http_server = WSGIServer(
@@ -109,4 +112,31 @@ if __name__ == '__main__':
         app, 
         handler_class=WebSocketHandler
     )
-    http_server.serve_forever()
+    
+    def shutdown_handler(signum, frame):
+        """Graceful shutdown handler"""
+        print(f"\n\n{'='*70}")
+        print(f"🛑 Interruption signal received...")
+        print(f"📊 Shutting down the server gracefully...")
+        print(f"{'='*70}\n")
+        
+        try:
+            http_server.stop()
+            print("✅ Server stopped successfully!")
+        except Exception as e:
+            print(f"⚠️  Warning during shutdown: {e}")
+        finally:
+            print(f"\n{'='*70}")
+            print(f"👋 Goodbye!")
+            print(f"{'='*70}\n")
+            sys.exit(0)
+    
+    # Register SIGINT (Ctrl+C) and SIGTERM signal handlers
+    signal.signal(signal.SIGINT, shutdown_handler)
+    signal.signal(signal.SIGTERM, shutdown_handler)
+    
+    try:
+        http_server.serve_forever()
+    except KeyboardInterrupt:
+        # Fallback if the signal handler doesn’t catch it
+        shutdown_handler(None, None)
