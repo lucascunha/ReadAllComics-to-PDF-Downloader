@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comic Downloader</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .btn-submit:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-container {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .status-container.active {
+            display: block;
+        }
+
+        .status-text {
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .progress-percentage {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #333;
+            font-weight: 600;
+            font-size: 0.9em;
+            z-index: 1;
+        }
+
+        .message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .example-url {
+            font-size: 0.85em;
+            color: #888;
+            margin-top: 5px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 Comic Downloader</h1>
+        <p class="subtitle">ReadAllComics to PDF Converter</p>
+
+        <form id="downloadForm" method="POST">
+            <div class="form-group">
+                <label for="url">Comic URL:</label>
+                <input 
+                    type="text" 
+                    id="url" 
+                    name="url" 
+                    placeholder="https://readallcomics.com/comic-name-001-2024/"
+                    required
+                >
+                <div class="example-url">
+                    Example: https://readallcomics.com/comic-name-001-2024/
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="name">File Name:</label>
+                <input 
+                    type="text" 
+                    id="name" 
+                    name="name" 
+                    placeholder="File name (without extension)"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="btn-submit" id="submitBtn">
+                Download Comic
+            </button>
+        </form>
+
+        <div class="status-container" id="statusContainer">
+            <div class="status-text" id="statusText">Preparing download...</div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+                <div class="progress-percentage" id="progressPercentage">0%</div>
+            </div>
+        </div>
+
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        const socket = io();
+        const form = document.getElementById('downloadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const statusContainer = document.getElementById('statusContainer');
+        const statusText = document.getElementById('statusText');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercentage = document.getElementById('progressPercentage');
+        const message = document.getElementById('message');
+
+        // Download state
+        let isDownloading = false;
+
+        // Function to reset the UI
+        function resetUI() {
+            isDownloading = false;
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Download Comic';
+            statusContainer.classList.remove('active');
+            progressBar.style.width = '0%';
+            progressPercentage.textContent = '0%';
+        }
+
+        // Function to show message
+        function showMessage(text, type = 'success') {
+            message.textContent = text;
+            message.className = `message ${type}`;
+            message.style.display = 'block';
+            
+            // Remove the message after 5 seconds
+            setTimeout(() => {
+                message.style.display = 'none';
+            }, 5000);
+        }
+
+        // Form submit
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (isDownloading) {
+                return;
+            }
+
+            const url = document.getElementById('url').value.trim();
+            const name = document.getElementById('name').value.trim();
+
+            if (!url || !name) {
+                showMessage('Please fill out all fields!', 'error');
+                return;
+            }
+
+            // Start the download
+            isDownloading = true;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = 'Downloading... <span class="spinner"></span>';
+            statusContainer.classList.add('active');
+            statusText.textContent = 'Starting download...';
+            message.style.display = 'none';
+
+            // Create FormData and send
+            const formData = new FormData();
+            formData.append('url', url);
+            formData.append('name', name);
+
+            fetch('/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.text().then(text => {
+                        throw new Error(text || 'Download error');
+                    });
+                }
+                return response.blob();
+            })
+            .then(blob => {
+                // Download successful - create link for download
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${name}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                console.log('File download initiated');
+            })
+            .catch(error => {
+                console.error('Download error:', error);
+                showMessage(error.message || 'Error downloading the comic', 'error');
+                resetUI();
+            });
+        });
+
+        // Event: Download started
+        socket.on('download_started', function(data) {
+            console.log('Download started:', data);
+            statusText.textContent = 'Download started...';
+        });
+
+        // Event: Download progress
+        socket.on('progress', function(data) {
+            const percent = Math.round(data.progress * 100);
+            progressBar.style.width = percent + '%';
+            progressPercentage.textContent = percent + '%';
+            
+            let statusMessage = 'Processing...';
+            if (data.status) {
+                statusMessage = data.status;
+            }
+            
+            statusText.textContent = `${statusMessage} - ${percent}%`;
+            console.log('Progress:', percent + '%', data.status);
+        });
+
+        // Event: Download complete
+        socket.on('download_complete', function(data) {
+            console.log('Download complete:', data);
+            progressBar.style.width = '100%';
+            progressPercentage.textContent = '100%';
+            statusText.textContent = '✅ Download complete!';
+            showMessage('Comic downloaded successfully! The file is being prepared...', 'success');
+            
+            // Reset after 2 seconds
+            setTimeout(() => {
+                resetUI();
+            }, 2000);
+        });
+
+        // Event: Download error
+        socket.on('download_error', function(data) {
+            console.error('Download error:', data);
+            showMessage('Error: ' + data.message, 'error');
+            resetUI();
+        });
+
+        // Detect when WebSocket connection is established
+        socket.on('connect', function() {
+            console.log('WebSocket connected');
+        });
+
+        socket.on('disconnect', function() {
+            console.log('WebSocket disconnected');
+        });
+    </script>
+</body>
+</html>

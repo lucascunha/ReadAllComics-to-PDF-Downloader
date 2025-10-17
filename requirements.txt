@@ -1,0 +1,10 @@
+flask
+flask_socketio
+apscheduler
+requests
+beautifulsoup4
+fpdf
+Pillow
+gevent
+gevent-websocket
+cloudscraper
